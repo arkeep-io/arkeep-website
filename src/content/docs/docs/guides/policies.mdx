@@ -129,6 +129,12 @@ One pattern per line, passed to restic as `--exclude` (glob syntax). Lines start
 /var/lib/app/cache
 ```
 
+### Other exclusions
+
+- **Exclude cache directories** skips directories marked with a `CACHEDIR.TAG` file (restic `--exclude-caches`).
+- **Exclude directories containing**: one file name per line, such as `.nobackup`. A directory holding that file is skipped. `name:text` matches only a file that starts with `text` (restic `--exclude-if-present`).
+- **Stay on one file system** does not descend into other file systems mounted below the sources (restic `--one-file-system`). Not supported on Windows, where it is ignored.
+
 ## Resume interrupted backups
 
 On by default. If the agent disconnects in the middle of a backup (a laptop that sleeps, a network drop),
