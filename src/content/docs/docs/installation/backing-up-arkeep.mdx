@@ -165,7 +165,9 @@ With the bundled PostgreSQL, run `pg_dump` from a temporary pod and copy the dum
 
 ### Database lost, data directory intact
 
-1. Restore the database: copy the SQLite backup in place (then run `PRAGMA integrity_check;`), or
+1. Restore the database: with the server stopped, delete `arkeep.db-wal` and `arkeep.db-shm` if they
+   are still there (SQLite would replay the old log into the restored file and corrupt it) and copy
+   the SQLite backup in place (then run `PRAGMA integrity_check;`), or
    `createdb arkeep && pg_restore -Fc -d arkeep arkeep-….dump` for PostgreSQL.
 2. Start the server with the original `ARKEEP_SECRET_KEY`.
 3. Check `GET /health/ready` and log in. Agents reconnect with their existing certificates.
