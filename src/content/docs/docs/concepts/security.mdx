@@ -43,7 +43,7 @@ code on every machine with a connected agent.
 
 Mitigations in place:
 
-- Only admins can set or change hooks and command sources.
+- Only admins, and programs holding an admin's [Write token](/docs/guides/api-tokens/#scopes), can set or change hooks and command sources.
 - The server rejects commands that contain command substitution (`$(...)`, backticks), path
   traversal (`..`) or references to internal credential variables (`$RESTIC_*`, `$RCLONE_*`, `$ARKEEP_*`).
 - Commands are limited to 1024 characters.
@@ -69,6 +69,10 @@ to send them to agents, so it always holds the key.
 - Do not keep the key next to copies of the database.
 - Treat database backups as sensitive: they contain every credential that existed when they were taken.
 
+Every agent that backs up to a destination receives its credentials. On S3 and REST destinations,
+[maintenance credentials](/docs/guides/destinations/#maintenance-credentials) keep the right to delete on a single agent,
+so that a compromised machine cannot wipe the repository.
+
 Agents never see encrypted values. They receive the plaintext environment variables a job needs, and
 drop any variable that is not on their allowlist before running restic.
 
@@ -78,7 +82,8 @@ Deleting a destination wipes its credentials and repository password; deleting a
 repository password. The row is kept without secrets, so history still shows its name. Restoring a
 snapshot of a deleted destination asks for the credentials again.
 
-On SQLite the database runs with `secure_delete`, so wiped values are overwritten on disk. On
+On SQLite the database runs with `secure_delete`, so wiped values are overwritten on disk, and its write-ahead log
+is emptied after a deletion and every few minutes. On
 PostgreSQL old row versions stay on disk until space is reused; if that matters to you, run
 `VACUUM FULL destinations, policies;` after deleting and rotate WAL archives and backups.
 
@@ -124,11 +129,13 @@ wrong passwords are limited per address only. See [Users, roles and 2FA](/docs/g
 
 ## API tokens
 
-[API tokens](/docs/guides/api-tokens/) let programs read the API. They are read-only: `GET` only, with the
-rights of the `user` role, whatever their owner's role. Only their SHA-256 hash is stored, and they stop working
+[API tokens](/docs/guides/api-tokens/) let programs use the API within a scope: **Read** (`GET` only, with the
+rights of the `user` role), **Operate** (also start and stop jobs) or **Write** (also change the configuration). Only
+admins can create the last two, and a **Write** token is as powerful as an admin on the machines you back up. Every
+change made with a token is in the audit log. Only their SHA-256 hash is stored, and they stop working
 when they expire, are revoked, or their owner is disabled. An admin's password set or 2FA reset, a password
-reset by email and an OIDC sign-in refused by the allowed groups revoke all the tokens of the account. A token
-cannot manage tokens.
+reset by email and an OIDC sign-in refused by the allowed groups revoke all the tokens of the account. No token
+can manage accounts, tokens or sign-in settings, or set a destination's credentials.
 
 ## Initial setup
 
@@ -138,7 +145,8 @@ server starting** and accepts a single account. If the window has passed, restar
 ## Exposed endpoints
 
 `/health/live`, `/health/ready` and `/metrics` are unauthenticated by default. They expose no
-credentials or backup contents, but reveal operational details. Restrict them at your reverse proxy,
+credentials or backup contents, but reveal operational details. Policy and destination names appear in `/metrics`
+only when it is protected by a token. Restrict them at your reverse proxy,
 or protect `/metrics` with `ARKEEP_METRICS_TOKEN`. See [Health and metrics](/docs/reference/health-and-metrics/).
 
 ## Reporting a vulnerability

@@ -22,6 +22,13 @@ Job events cover every job type (backups, restores, retention sweeps and integri
 as *Backup failed: web-server* (policy name) or *Retention completed: NAS* (destination name). Jobs that give up after repeated resumes
 or time out in the queue are reported as failed jobs.
 
+**Overdue alerts** are sent when a policy has had no successful backup for longer than its
+[limit](/docs/guides/policies/#overdue-alert), or a destination no successful
+[retention sweep or integrity check](/docs/guides/retention-and-checks/#overdue-alerts): one when it starts, such as
+*Backup overdue: web-server*, and one when it ends, *Backup back on schedule: web-server*. They have no toggle here:
+turn them off on the policy or destination. On [providers with priorities](#priority-per-event) they use those of
+**Job failed** and **Job succeeded**.
+
 Each policy can override the two job events with **On success** and **On failure**: **Use global setting**,
 **Always** or **Never**. See [Policies](/docs/guides/policies/#notifications).
 
@@ -248,7 +255,7 @@ https://discord.com/api/webhooks/<id>/<token>/slack
 
 1. Add a **Webhook** trigger node (method `POST`, respond immediately) and paste its URL into Arkeep.
 2. Optionally add a **Code** node that verifies `X-Arkeep-Signature`.
-3. Add a **Switch** node on `{{ $json.type }}`: `job_failure`, `job_success`, `agent_offline`, `agent_online`.
+3. Add a **Switch** node on `{{ $json.type }}`: `job_failure`, `job_success`, `policy_stale`, `agent_offline`, `agent_online`.
 4. Connect Slack, PagerDuty, Telegram, email or anything else to each branch.
 
 Fields are available as `{{ $json.payload.policy_name }}`, `{{ $json.payload.error }}` and so on.
@@ -262,5 +269,9 @@ Fields are available as `{{ $json.payload.policy_name }}`, `{{ $json.payload.err
 
 ## A backup that never runs
 
-Notifications fire when a job ends, so a backup that never starts (server down, scheduler stuck, policy
-disabled by mistake) stays silent. [Healthchecks.io](/docs/guides/healthchecks/) covers that case.
+Job notifications fire when a job ends, so a backup that never starts sends none. Two features cover that case:
+
+- **[Overdue alerts](/docs/guides/policies/#overdue-alert)** notify you through the channels above, for example when an
+  agent has been offline for days.
+- **[Healthchecks.io](/docs/guides/healthchecks/)** also covers what Arkeep cannot see: its own server being down, or a
+  policy disabled by mistake.

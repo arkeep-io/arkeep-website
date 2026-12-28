@@ -74,7 +74,9 @@ Arkeep, can read the backups.
 Arkeep tags each snapshot with the policy that created it (`policy:<id>`, plus
 `policy:<id>:command:<name>` for command sources). Retention sweeps work tag by tag, so a sweep only
 ever forgets snapshots that belong to policies attached to the destination. Snapshots written by
-other tools, or imported without a policy, are listed and restorable but never pruned by Arkeep.
+other tools, or imported without a policy, are listed and restorable but not pruned by Arkeep, unless an admin
+extends the destination's [retention scope](/docs/guides/retention-and-checks/#retention-scope) to the whole
+repository.
 
 ## Your data outside Arkeep
 

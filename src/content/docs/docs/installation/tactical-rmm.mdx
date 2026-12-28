@@ -1,0 +1,171 @@
+---
+title: Deploy and update Windows agents with Tactical RMM
+description: Install the Arkeep agent on Windows machines managed by Tactical RMM, track which machines run it, and update it remotely.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+On Windows, the agent is a standalone binary with no package manager to update it. If your machines are
+managed by [Tactical RMM](https://docs.tacticalrmm.com/), four PowerShell scripts from the Arkeep
+repository install the agent, report which machines run it and which version, update it remotely and
+uninstall it, without a login on each machine.
+
+The scripts and their reference are in
+[`deploy/windows/tacticalrmm`](https://github.com/arkeep-io/arkeep/tree/main/deploy/windows/tacticalrmm):
+
+| Script | What it does |
+|---|---|
+| `Install-ArkeepAgent.ps1` | Downloads and verifies the agent, writes its config, registers the scheduled task that runs it and starts it. Also reconfigures an existing install. |
+| `Update-ArkeepAgent.ps1` | Replaces the agent binary with another release, waits for a running backup, rolls back if the new version does not start. Does nothing on a machine without Arkeep. |
+| `Detect-ArkeepAgent.ps1` | Prints `Arkeep <version>`, `Arkeep <version> (stopped)` or `No`, for a custom field. Read-only. |
+| `Uninstall-ArkeepAgent.ps1` | Stops the agent and removes the scheduled task, the binary and, by default, the config, secret and certificates. |
+
+They also run outside Tactical RMM, from an elevated Windows PowerShell prompt or any tool that runs
+scripts as `SYSTEM`.
+
+## Before you start
+
+You need:
+
+- a running Arkeep server that the machines can reach, and from it:
+  - the address of its gRPC endpoint, `host:port` (port 9090 by default);
+  - the URL of its HTTP API, used once for enrollment, when the server is behind a reverse proxy
+    (see [Reverse proxy and TLS](/docs/installation/reverse-proxy-tls/));
+  - its agent secret, the `ARKEEP_AGENT_SECRET` set on the server;
+- Windows on x86-64 with Windows PowerShell 5.1 or later: the release publishes no other Windows build;
+- outbound HTTPS from the machines to GitHub, where the scripts download the agent.
+
+## How the agent runs on Windows
+
+The agent is not a native Windows service. The install script runs it as `SYSTEM` from a scheduled task
+named **Arkeep Agent**, which starts at boot and every 5 minutes. The task starts a launcher that loads the
+agent config and exits at once if the agent is already running, so the 5-minute trigger restarts an agent
+that stopped.
+
+| Item | Location |
+|---|---|
+| Agent binary | `C:\Program Files\Arkeep\arkeep-agent.exe` |
+| Config, including the agent secret | `C:\ProgramData\Arkeep\agent.env` |
+| State: certificates, restic and rclone, restic cache | `C:\ProgramData\Arkeep\state` |
+| Logs | `C:\ProgramData\Arkeep\logs\agent.log`, previous run in `agent.log.1` |
+
+`C:\ProgramData\Arkeep` is readable only by `SYSTEM` and `Administrators`. `agent.env` takes the
+[agent configuration](/docs/reference/agent-config/) variables, one `NAME=value` per line.
+
+## Set up Tactical RMM
+
+<Steps>
+
+1. In **Settings > Global Settings > Key Store**, add four keys:
+
+   | Key | Example |
+   |---|---|
+   | `ARKEEP_SERVER_ADDR` | `arkeep.example.com:9090` |
+   | `ARKEEP_SERVER_HTTP_ADDR` | `https://arkeep.example.com` |
+   | `ARKEEP_AGENT_VERSION` | `v0.13.2`, or `latest` |
+   | `ARKEEP_AGENT_SECRET` | the agent secret of the server |
+
+   Pin `ARKEEP_AGENT_VERSION` to a release tag rather than `latest`: machines then update when you change
+   the key, not whenever a release is published.
+
+2. In **Settings > Script Manager**, add the four scripts with the **PowerShell** shell, run as `SYSTEM`:
+
+   | Script | Script Arguments | Environment vars | Timeout |
+   |---|---|---|---|
+   | Install | `-ServerAddr {{global.ARKEEP_SERVER_ADDR}} -ServerHttpAddr {{global.ARKEEP_SERVER_HTTP_ADDR}} -Version {{global.ARKEEP_AGENT_VERSION}}` | `ARKEEP_AGENT_SECRET={{global.ARKEEP_AGENT_SECRET}}` | 900 s |
+   | Update | `-Version {{global.ARKEEP_AGENT_VERSION}}` | | 900 s |
+   | Detect | | | 60 s |
+   | Uninstall | | | 900 s |
+
+   Pass the secret through **Environment vars**: script arguments are shown in the run history.
+
+3. In **Settings > Global Settings > Custom Fields**, add an **Agent** field named `Arkeep`, of type
+   **Text**.
+
+4. In **Settings > Automation Manager**, add a task to a policy that applies to your Windows machines:
+   script **Detect**, marked as a **collector task** that writes to the `Arkeep` field, run daily for
+   example. Tactical RMM saves the last line of the output in the field.
+
+</Steps>
+
+Tactical RMM has no agent tags at the time of writing. The `Arkeep` field plays that role: it shows which
+machines run the agent, which version, and whether it is stopped, and the dashboard search finds agents by
+its value. To fill it at once, run **Detect** from **Tools > Bulk Script** with **Save results to Custom
+Field**.
+
+## Install the agent
+
+Run **Install** on one agent with **Run Script**, or on many with **Tools > Bulk Script**, targeting a
+client, a site, selected agents or all agents.
+
+The script downloads the agent release and checks its SHA-256 against the `checksums.txt` of the same
+release, writes `agent.env`, registers the scheduled task and starts the agent. It succeeds once the agent
+is still running a few seconds after it starts; it waits up to 60 seconds, as antivirus software can scan
+the binary on first run. The agent then enrolls with the agent secret: check that it appears on the
+**Agents** page of Arkeep, then assign it to policies.
+
+Run **Install** again to change the server address or the secret. New values replace those in
+`agent.env`, the others are kept. When nothing changed and the agent is up to date and running, the script
+does nothing.
+
+## Update agents remotely
+
+<Steps>
+
+1. Change `ARKEEP_AGENT_VERSION` in the Key Store, for example to the tag of the new release. Upgrade the
+   server first: see [Upgrading](/docs/installation/upgrading/).
+
+2. Run **Update** from **Tools > Bulk Script**. On a machine without Arkeep it exits with code 0 and does
+   nothing, so targeting a whole client, a site or all agents is safe. To target only the machines that run
+   Arkeep, search the dashboard for the `Arkeep` field and select those agents.
+
+3. Run **Detect** again, or wait for the collector task: the `Arkeep` field shows the new version.
+
+</Steps>
+
+The update script changes only the binary, not the config. It does not interrupt a backup: if `restic` or
+`rclone` is running for the agent, it waits up to 10 minutes (`-MaxWaitMinutes`), then gives up with exit
+code 2 so you can run it again later. `-Force` interrupts the backup instead.
+
+If the new version does not keep running, the script puts the previous binary back, starts it, prints the
+end of `agent.log` and exits with code 3.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Updated, already up to date, or Arkeep not installed |
+| 1 | Error |
+| 2 | Deferred: a backup is still running |
+| 3 | New version failed, previous version back in service |
+
+Tactical RMM shows any code other than 0 as a failed run.
+
+## Uninstall the agent
+
+Run **Uninstall** on one agent or from **Tools > Bulk Script**. It waits for a running backup like the
+update, stops the agent, removes the scheduled task, `C:\Program Files\Arkeep` and `C:\ProgramData\Arkeep`,
+then checks that nothing is left. With `-KeepData`, it keeps `C:\ProgramData\Arkeep`, so a later install
+reuses the same agent identity.
+
+Backups already sent to destinations are not touched. Delete the agent on the **Agents** page of Arkeep.
+
+## Security
+
+- The scripts and the agent run as `SYSTEM`. The agent can read every file on the machine and runs the
+  commands of policy hooks: see the [security model](/docs/concepts/security/).
+- The agent secret stays in the Tactical RMM Key Store and reaches the machine through an environment
+  variable of the script run. On the machine it is in `agent.env`, readable only by `SYSTEM` and
+  `Administrators`, and the uninstall script deletes it by default.
+- The SHA-256 check catches a corrupted or truncated download. It does not prove who built the release,
+  since the archive and `checksums.txt` come from the same place. Release artifacts carry build provenance
+  attestations that the scripts do not verify. To check a release before you set it in
+  `ARKEEP_AGENT_VERSION`, run `gh attestation verify` on its archive.
+
+## Known limits
+
+- **Mapped drives:** `SYSTEM` does not see the drive letters mapped in a user session. Use UNC paths, such
+  as `\\nas.example.lan\backups`, with credentials stored for the `SYSTEM` account if the share needs them,
+  or use an SFTP, S3 or Rclone [destination](/docs/guides/destinations/).
+- **Restart delay:** an agent that stopped is restarted within 5 minutes.
+- **Backup detection** before an update or an uninstall relies on the `restic` and `rclone` processes
+  started by the agent.
+- **amd64 only**, like the published Windows build.

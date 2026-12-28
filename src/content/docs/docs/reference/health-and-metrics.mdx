@@ -43,6 +43,35 @@ database is down, and `/health/live` for liveness, so it is restarted only when 
 | `arkeep_http_request_duration_seconds` | Histogram | `method`, `route` | HTTP request latency in seconds |
 | `go_*`, `process_*` | various | | Go runtime and process metrics |
 
+### Per policy and destination
+
+These are exposed **only when `ARKEEP_METRICS_TOKEN` is set**, because they carry the names of your policies and
+destinations. All are gauges, read from the database at every scrape.
+
+| Metric | Description |
+|---|---|
+| `arkeep_policy_last_success_timestamp_seconds` | When the last successful backup ended. Absent until the first one. |
+| `arkeep_policy_last_backup_duration_seconds` | How long it took |
+| `arkeep_policy_last_backup_added_bytes` | What it added to the repositories, over all destinations |
+| `arkeep_policy_snapshots` | Snapshots of the policy, over all destinations |
+| `arkeep_policy_stale` | 1 while the policy's [overdue alert](/docs/guides/policies/#overdue-alert) is open, else 0 |
+| `arkeep_destination_snapshots` | Snapshots in the repository, imported ones included |
+| `arkeep_destination_repo_size_bytes` | Size of the repository, as last measured |
+| `arkeep_destination_last_success_timestamp_seconds` | When the last successful retention sweep or check ended |
+| `arkeep_destination_last_duration_seconds` | How long it took |
+| `arkeep_destination_stale` | 1 while its overdue alert is open, else 0 |
+
+Policy metrics have the labels `policy_id` and `policy_name`, destination metrics `destination_id` and
+`destination_name`. The last three also have `operation`: `retention` or `check`. Renaming a policy or destination
+starts a new series; the ID stays the same.
+
+```yaml title="Alert when a policy has had no successful backup for two days"
+- alert: ArkeepBackupTooOld
+  expr: time() - arkeep_policy_last_success_timestamp_seconds > 2 * 86400
+```
+
+### Scrape configuration
+
 ```yaml title="prometheus.yml"
 scrape_configs:
   - job_name: arkeep
@@ -59,7 +88,8 @@ scrape_configs:
 These endpoints expose no credentials, backup contents or user data, but they reveal operational details:
 how many agents you run, how often jobs run, error rates.
 
-- Set `ARKEEP_METRICS_TOKEN` to require a bearer token on `/metrics`.
+- Set `ARKEEP_METRICS_TOKEN` to require a bearer token on `/metrics`. It also turns on the metrics
+  [per policy and destination](#per-policy-and-destination).
 - Or restrict the endpoints at your reverse proxy:
 
 ```nginx

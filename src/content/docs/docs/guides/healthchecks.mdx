@@ -1,11 +1,14 @@
 ---
 title: Healthchecks.io
-description: Get alerted when a backup does not run at all, with Healthchecks.io dead man's switch pings.
+description: Get alerted when a backup, a retention sweep or an integrity check does not run at all, with Healthchecks.io dead man's switch pings.
 ---
 
 Notifications fire when a job ends, so a backup that never starts (server down, scheduler stuck, policy
 disabled by mistake) stays silent. A [Healthchecks.io](https://healthchecks.io) check covers that case: it
 alerts you when the expected ping does not arrive on time.
+
+Arkeep's own [overdue alerts](/docs/guides/policies/#overdue-alert) need no other service, but they cannot warn you
+when the Arkeep server itself is down. Healthchecks can, because it runs elsewhere.
 
 ## Set it up
 
@@ -29,3 +32,9 @@ plain-text summary as body: the duration, the snapshot and size per destination,
 
 A job interrupted by an agent disconnection sends nothing until it is resumed; if resuming gives up, the job
 pings `/fail`. Restore jobs never ping.
+
+## Retention and integrity checks
+
+A destination has two more fields, for its own checks: **Retention Healthchecks.io ping URL** and **Integrity check
+Healthchecks.io ping URL** (admins only). The pings are the same as above. In addition, a scheduled run that cannot
+start, for example because the maintenance agent is offline, pings `/fail` at once with the reason.

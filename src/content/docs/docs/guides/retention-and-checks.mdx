@@ -53,8 +53,9 @@ These are restic's `forget` rules:
 ### What a sweep touches
 
 A sweep runs once for each policy attached to the destination, on that policy's snapshots only (and
-separately for each of its command sources). Snapshots without a policy, such as imported ones or
-snapshots written by other tools, are never forgotten by Arkeep.
+separately for each of its command sources). Snapshots of no attached policy, such as imported ones, those of a
+deleted policy or snapshots written by other tools, are never forgotten unless you extend the
+[retention scope](#retention-scope).
 
 A sweep needs the repository to itself: backups on the same destination wait for it, and it waits for
 them. Jobs that wait show **waiting**.
@@ -65,11 +66,38 @@ agent is offline or the destination is disabled.
 
 **Run Retention Now**, on the destination page, starts a sweep immediately.
 
+### Retention scope
+
+By default imported snapshots stay forever. An admin can extend retention to the **whole repository**, in the
+**Retention Scope** section of the destination page: each sweep then runs once more over every snapshot, with the same
+rules.
+
+:::caution
+This deletes snapshots Arkeep did not create, and a deleted snapshot cannot be imported again.
+:::
+
+1. Choose how to group snapshots. The rules apply to each group on its own.
+   - **Host, paths and tags** (default): never removes a policy's snapshot that the normal sweep keeps.
+   - **Host and paths**: imported snapshots join the history of a policy that backs up the same paths on the same
+     host, and age out as new ones arrive. Two policies with the same host and paths are merged too.
+2. Optionally, list the **Hosts** or **Tags** to limit it to, for example the name of an old server.
+3. Click **Preview**. It shows, without changing anything, how many snapshots each group keeps and which would be
+   removed.
+4. Click **Enable…** and type the destination's name. The next sweep applies it.
+
+**Back to policy snapshots only** undoes the choice, not the deletions. Arkeep goes back to it on its own when the
+destination, or its [maintenance credentials](/docs/guides/destinations/#maintenance-credentials), point to another
+repository. Changing the retention rules later applies to the whole repository without asking again: run a new preview
+first.
+
+It needs a maintenance agent from version 0.14.0 on.
+
 ### Append-only destinations
 
 Turn on **Append-only destination** for storage where snapshots can only be added, never deleted: S3 with
 object lock, WORM storage, rest-server in `--append-only` mode. Retention cannot run on such a
-destination; integrity checks still do.
+destination; integrity checks still do. To keep retention working on storage that only your backups cannot delete from,
+use [maintenance credentials](/docs/guides/destinations/#maintenance-credentials) instead.
 
 ## Integrity checks
 
@@ -99,3 +127,15 @@ an **Integrity check failed** badge on the Destinations list and a banner on the
 Checks run on append-only destinations too. A check fails if the repository password is unknown (attach a
 policy or import the repository first). A scheduled check is skipped when the maintenance agent is offline
 or the destination is disabled.
+
+## Overdue alerts
+
+A sweep or a check that never runs does not fail, so nothing reports it: the maintenance agent may have been offline
+for weeks. **Retention overdue alert** and **Integrity check overdue alert** notify the admins when none has succeeded
+for too long, and again when one does.
+
+The choices are the same as for [policies](/docs/guides/policies/#overdue-alert): **Automatic** (the default for new
+destinations, twice the longest gap between scheduled runs), **Custom** or **Off** (destinations created before version
+0.14.0).
+
+Each can also ping [Healthchecks.io](/docs/guides/healthchecks/#retention-and-integrity-checks).

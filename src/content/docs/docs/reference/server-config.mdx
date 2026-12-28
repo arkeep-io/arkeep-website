@@ -21,7 +21,7 @@ Every option can be set with a flag or an environment variable. When both are se
 | `--log-level` | `ARKEEP_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `--secure-cookies` | `ARKEEP_SECURE_COOKIES` | `false` | `Secure` flag on auth cookies. Turn on when served over HTTPS. |
 | `--trusted-proxies` | `ARKEEP_TRUSTED_PROXIES` | loopback only | Comma-separated IPs or CIDRs of reverse proxies whose `X-Forwarded-For` is trusted, for rate limits and the audit log. A proxy in another container, pod or host must be listed. `none` trusts no proxy. |
-| `--metrics-token` | `ARKEEP_METRICS_TOKEN` | | When set, `/metrics` requires `Authorization: Bearer <token>`. When empty, `/metrics` is public. |
+| `--metrics-token` | `ARKEEP_METRICS_TOKEN` | | When set, `/metrics` requires `Authorization: Bearer <token>` and includes the metrics [per policy and destination](/docs/reference/health-and-metrics/#per-policy-and-destination). When empty, `/metrics` is public and leaves them out. |
 | `--telemetry` | `ARKEEP_TELEMETRY` | `true` | Send anonymous usage statistics. See [Telemetry](/docs/reference/telemetry/). |
 | `--update-check` | `ARKEEP_UPDATE_CHECK` | `true` | Check the GitHub releases API (cached 1 hour) to show an update indicator. `false` never contacts GitHub. |
 
@@ -38,6 +38,20 @@ openssl rand -hex 24   # ARKEEP_AGENT_SECRET
 `ARKEEP_SECRET_KEY` must stay the same for the life of the installation: changing it makes every stored
 credential unreadable. Keep it in a password manager or secrets vault, apart from database backups.
 :::
+
+## SQLite
+
+SQLite uses a write-ahead log, which makes writes much faster on slow disks such as a NAS. While the server runs you see
+two more files next to the database, `arkeep.db-wal` and `arkeep.db-shm`: they belong to it, so never delete them or
+copy `arkeep.db` on its own. See [Backing up Arkeep itself](/docs/installation/backing-up-arkeep/#sqlite).
+
+If the power fails, the last writes can be lost, but the database is not damaged. If the disk does not support the
+write-ahead log, as some network shares, the server falls back to the slower journal and logs a warning. To choose it
+yourself, add it to the path:
+
+```text
+/var/lib/arkeep/arkeep.db?_pragma=journal_mode(DELETE)
+```
 
 ## PostgreSQL
 

@@ -82,7 +82,9 @@ A self-hosted restic [rest-server](https://github.com/restic/rest-server).
 | **REST Server URL** | yes | `http://` or `https://` |
 | **Username**, **Password** | no | HTTP basic auth, if the server uses it |
 
-rest-server's `--append-only` mode pairs well with an [append-only destination](/docs/guides/retention-and-checks/#append-only-destinations).
+rest-server's `--append-only` mode protects the repository from a compromised machine. Pair it with
+[maintenance credentials](#maintenance-credentials) to keep retention working, or with an
+[append-only destination](/docs/guides/retention-and-checks/#append-only-destinations) to never delete anything.
 
 ### Rclone
 
@@ -109,6 +111,37 @@ Credentials are encrypted at rest and never shown again after saving. When you e
 the credential fields blank to keep the current ones. They are kept only for the same server: if you change
 the S3 endpoint, the SFTP host or port, or the host of a REST URL, enter the credentials again, so that saved
 credentials are never sent to another server. Changing the bucket, prefix or folder does not ask for them.
+
+## Maintenance credentials
+
+Every agent that backs up to a destination receives its credentials. If they can delete, whoever takes over one of
+those machines, ransomware for example, can delete the backups of all of them.
+
+S3 and REST destinations can hold a second set, the **maintenance credentials**. Only the destination's
+**Maintenance Agent** receives them, for retention, integrity checks and repairs. Backups, restores and browsing keep
+the normal credentials, which can then be ones that cannot delete. Leave them empty and every job uses the normal
+credentials, as before.
+
+1. Create credentials that can read and add but not delete, except under `locks/`: restic replaces its own lock files
+   while it runs, and long backups fail if it cannot remove them.
+   - **S3**: a key allowed to read, list and write, with `s3:DeleteObject` only on `<prefix>/locks/*`.
+   - **rest-server**: run it with `--append-only`, which already allows deleting locks.
+2. Enter them as the destination's credentials.
+3. Under **Maintenance credentials**, enter the ones that can delete. They must be another S3 key or another user.
+   `--append-only` applies to a whole rest-server, so run a second one without it on the same data directory,
+   reachable only from the maintenance agent, and enter its address in **Maintenance server URL**.
+
+:::caution
+The maintenance server URL must point to the **same repository** as the destination. Arkeep does not check this:
+retention would otherwise delete from the wrong one.
+:::
+
+Choose a maintenance agent that does little else, since it is the one machine that can delete. The **Delete Rights**
+section of the destination page says who can. Like the other credentials, these are never shown again and are asked
+for once more when the server or the repository changes.
+
+For SFTP and local destinations the storage itself decides who can delete. For Rclone, give each agent a different key
+in its own `rclone.conf`, under the same remote name.
 
 ## Common fields
 
@@ -143,6 +176,12 @@ linking to the job.
 
 Admin actions: **Edit**, **Duplicate** (copies the settings without the credentials, named "Copy of …"),
 **Import snapshots** and **Delete**.
+
+You can change the type while duplicating. To let other machines reach a local destination, duplicate it, choose
+**SFTP** and enter the host and credentials: the path, retention and check settings are already filled in.
+
+Admins can check several rows to **enable** or **disable** them together, start or end
+[maintenance](/docs/guides/repairing-a-repository/#maintenance-mode), and run retention or an integrity check.
 
 ## Destination details
 

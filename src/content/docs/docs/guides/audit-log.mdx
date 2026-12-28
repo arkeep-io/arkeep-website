@@ -14,12 +14,15 @@ and from which IP address. Expand an entry to see its details.
 Behind a reverse proxy, set `ARKEEP_TRUSTED_PROXIES` so the recorded IP is the client's and not the proxy's
 (see [Reverse proxy and TLS](/docs/installation/reverse-proxy-tls/)).
 
+An action made with an [API token](/docs/guides/api-tokens/) shows **via API token** and the token's name, also after
+the token is revoked.
+
 ## What is recorded
 
 | Area | Actions |
 |---|---|
 | Agents | rename, delete, reset identity (registration is not recorded) |
-| Destinations | create, update, delete, import, sync, run retention, run check |
+| Destinations | create, update, delete, import, sync, run retention, run check, maintenance, repair, new repository, retention scope preview and change |
 | Policies | create, update, delete, run now |
 | Snapshots | delete, restore, download |
 | Users | create, update, delete, password set by an admin, password changed, failed password change, 2FA reset |

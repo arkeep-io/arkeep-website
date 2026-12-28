@@ -17,7 +17,19 @@ Every option can be set with a flag or an environment variable. When both are se
 | `--docker-host-root` | `ARKEEP_DOCKER_HOST_ROOT` | `/hostfs` inside Docker, empty otherwise | Where the host filesystem is mounted inside the agent container. Set it only for a custom mount point. |
 | `--allow-ephemeral-local-destination` | `ARKEEP_ALLOW_EPHEMERAL_LOCAL_DESTINATION` | `false` | In a container, back up to a local destination even when it is not on a bind mount or a volume. Its repository is lost when the container is recreated: tests only. See [Local destinations in Docker](/docs/installation/docker-compose/#local-destinations-in-docker). |
 | `--hostname` | `ARKEEP_AGENT_HOSTNAME` | the host's hostname | Name reported to the server and recorded on snapshots. Inside Docker it is read from the host's `/etc/hostname` through the host mount. |
+| `--limit-upload` | `ARKEEP_LIMIT_UPLOAD` | no limit | Default [upload limit](#bandwidth-limits), for example `512KiB` or `10MiB` per second |
+| `--limit-download` | `ARKEEP_LIMIT_DOWNLOAD` | no limit | Default [download limit](#bandwidth-limits) |
 | `--log-level` | `ARKEEP_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+
+## Bandwidth limits
+
+`ARKEEP_LIMIT_UPLOAD` and `ARKEEP_LIMIT_DOWNLOAD` keep Arkeep from filling the machine's connection. Write a number with
+a unit (`KiB`, `MiB` or `GiB`, per second): `512KiB`, `1.5MiB`, `10 MiB/s`. A bare number is KiB/s. The agent does not
+start on a value it cannot read, rather than run without the limit.
+
+They apply to everything the agent does on a remote destination: backups, restores, retention, checks, repairs and
+browsing. Local destinations are not limited. A policy's own
+[limits](/docs/guides/policies/#bandwidth-limits) replace them for its backups.
 
 ## Enrollment
 
