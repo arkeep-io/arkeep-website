@@ -19,6 +19,9 @@ The agent is versioned independently. Upgrade agents after the server is confirm
 older version keep working during a rolling upgrade: the gRPC protocol is backwards-compatible within a
 major version. The **Agents** page marks agents older than the latest release with an update indicator.
 
+Some features need a recent agent and an older one can ignore them silently, such as the exclude options and bandwidth
+limits added in 0.14.0. Do not leave agents behind for long.
+
 ## Docker Compose
 
 The compose files pin the image version. Set the new release on every `image:` line (for example

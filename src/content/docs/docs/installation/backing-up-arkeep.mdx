@@ -45,6 +45,11 @@ echo "0 3 * * * root /usr/local/bin/arkeep-backup" | sudo tee /etc/cron.d/arkeep
 
 A one-off copy is safe while the server runs: `.backup` uses SQLite's online backup API.
 
+:::caution
+Do not copy `arkeep.db` with `cp` or a file backup while the server runs: the latest changes are in `arkeep.db-wal`
+next to it, and the copy would miss them. Use `.backup`, or stop the server first.
+:::
+
 ```bash
 sqlite3 /var/lib/arkeep/arkeep.db \
   ".backup '/var/backups/arkeep/arkeep-$(date +%Y%m%d-%H%M%S).db'"

@@ -24,6 +24,10 @@ request carries an `X-Arkeep-Signature` header: see [Signature verification](/do
 | `job_failure` | A job failed | the same, plus `error` |
 | `agent_offline` | An agent stopped responding | `agent_id`, `agent_name` |
 | `agent_online` | An agent reconnected | `agent_id`, `agent_name` |
+| `policy_stale` | A policy has had no successful backup for longer than its [limit](/docs/guides/policies/#overdue-alert) | `policy_id`, `policy_name`, `stale_after_hours`, `last_success_at` |
+| `policy_stale_resolved` | A backup of that policy succeeded again | the same |
+| `destination_maintenance_stale` | A destination has had no successful retention sweep or integrity check for longer than its [limit](/docs/guides/retention-and-checks/#overdue-alerts) | `destination_id`, `destination_name`, `operation`, `stale_after_hours`, `last_success_at` |
+| `destination_maintenance_stale_resolved` | That sweep or check succeeded again | the same |
 | `test` | An admin clicked **Send test webhook** | none |
 
 - `job_type` is `backup`, `restore`, `retention` or `check`.
@@ -31,6 +35,8 @@ request carries an `X-Arkeep-Signature` header: see [Signature verification](/do
   jobs, which are named after it, and for backups of a policy with one destination.
 - When the job has no policy (retention and check jobs, restores of imported snapshots), `policy_name` is
   empty and `policy_id` is the nil UUID `00000000-0000-0000-0000-000000000000`.
+- `operation` is `retention` or `check`. `stale_after_hours` is the limit in hours. `last_success_at` is RFC 3339 in
+  UTC, or an empty string when it has never succeeded.
 
 ## Examples
 
@@ -90,6 +96,21 @@ request carries an `X-Arkeep-Signature` header: see [Signature verification](/do
     "agent_name": "prod-node-1"
   },
   "timestamp": "2026-01-15T10:35:00Z"
+}
+```
+
+```json title="policy_stale"
+{
+  "type": "policy_stale",
+  "title": "Backup overdue: web-server",
+  "text": "The backup of policy \"web-server\" has not succeeded for more than 48 hours: the last success was at 2026-01-13T02:04:00Z.",
+  "payload": {
+    "policy_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+    "policy_name": "web-server",
+    "stale_after_hours": 48,
+    "last_success_at": "2026-01-13T02:04:00Z"
+  },
+  "timestamp": "2026-01-15T02:08:00Z"
 }
 ```
 

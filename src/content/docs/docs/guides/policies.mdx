@@ -67,6 +67,11 @@ other, in that order**. If one fails, the others are still attempted and the job
 A destination already used by other policies shows *Already used by N other policies — shares one retention
 configuration*: retention is set on the destination, for all of them.
 
+A [local destination](/docs/guides/destinations/#local-path) is a path on the machine that runs the backup. If you
+select one whose maintenance agent is another machine, the form warns you: the policy's agent will write to the
+same path on **its own** disk, unless that path is a network share mounted on both. To store backups on another
+machine, use an SFTP or REST destination.
+
 ## Repository password
 
 Restic encrypts each repository with a password. Every policy writing to a destination shares its
@@ -129,6 +134,30 @@ One pattern per line, passed to restic as `--exclude` (glob syntax). Lines start
 /var/lib/app/cache
 ```
 
+### More ways to exclude
+
+Three options cover what patterns handle badly. All are off by default.
+
+| Option | What it skips | restic flag |
+|---|---|---|
+| **Exclude directories containing** | Any directory holding one of the files you list, one per line. With `.nobackup`, dropping an empty file with that name in a directory is enough to leave it out. Write `name:text` to skip the directory only when the file starts with that text. | `--exclude-if-present` |
+| **Exclude cache directories** | Directories marked as caches with a standard `CACHEDIR.TAG` file, as many build tools and package managers do | `--exclude-caches` |
+| **Stay on one file system** | Other file systems mounted below the sources, such as network shares or removable disks. Useful when you back up `/`. | `--one-file-system` |
+
+The marker file itself stays in the backup, so you can see why a directory is missing. restic does not support
+**Stay on one file system** on Windows: agents there ignore it and log a warning.
+
+:::note
+These options and the [bandwidth limits](#bandwidth-limits) need an agent from version 0.14.0 on. An older agent
+ignores them without an error: upgrade it before you rely on them.
+:::
+
+## Bandwidth limits
+
+**Upload limit** and **Download limit** cap how fast this policy's backups use the network, in KiB/s or MiB/s, up
+to 10 GiB/s. They apply to every destination of the policy. 0, the default, uses the
+[agent's own limit](/docs/reference/agent-config/#bandwidth-limits), which is none unless you set it.
+
 ## Resume interrupted backups
 
 On by default. If the agent disconnects in the middle of a backup (a laptop that sleeps, a network drop),
@@ -139,6 +168,21 @@ you are notified.
 
 **On success** and **On failure**: **Use global setting**, **Always** or **Never**. They override the event
 toggles in **Settings → Notifications** for this policy. See [Notifications](/docs/guides/notifications/).
+
+## Overdue alert
+
+Notifies the admins when no backup of the policy has **succeeded** for too long, even if none ever started, and
+again when one does.
+
+| Choice | Alerts after |
+|---|---|
+| **Automatic** (default for new policies) | twice the longest gap between scheduled runs, at least 2 hours: 48 hours for a daily backup, 14 days for a weekly one |
+| **Custom** | the hours you set, up to one year |
+| **Off** | never. Policies created before version 0.14.0 start here. |
+
+The count starts again when you enable the policy or change its schedule or this setting. A machine that is
+switched off for longer than the limit raises the alert too: choose a longer limit, or **Off**, for a laptop.
+See [Notifications](/docs/guides/notifications/#events).
 
 ## Healthchecks.io
 
@@ -163,6 +207,10 @@ Each row shows the policy's agent, schedule and status, and how its backups have
   [job statuses](/docs/guides/jobs/#statuses): green succeeded, red failed, blue running, amber pending or
   interrupted, violet waiting, grey cancelled. Hover a dot for its status and date, click it to open the
   job. Empty slots mean the policy has run fewer than five times. Restores are not counted.
+
+Admins can also check several rows and use the bar that appears to **run now**, **enable**, **disable** or
+**delete** them together. A summary then says how many succeeded and why the others did not; those stay checked, to
+retry.
 
 Click a row to open the policy page. List actions: **Run Now**, **Edit**, **Duplicate** and **Delete**
 (admin).

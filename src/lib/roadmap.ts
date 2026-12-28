@@ -53,7 +53,7 @@ export const roadmap: RoadmapVersion[] = [
     items: [
       { text: 'CVE correlation: known vulnerabilities mapped to your running containers and packages', done: false },
       { text: 'AI advisor: weekly infrastructure reports, CVE triage, update risk summaries, runbook generation', done: false },
-      { text: 'Bandwidth throttling', done: false },
+      { text: 'Bandwidth throttling', done: true },
       { text: 'BYOK encryption key management', done: false },
     ],
   },
